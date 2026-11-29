@@ -22,7 +22,23 @@ const readProfile = () => {
   try {
     const raw = localStorage.getItem(PROFILE_KEY)
     if (!raw) return defaultProfile
-    return { ...defaultProfile, ...JSON.parse(raw) }
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return defaultProfile
+    // localStorage is untrusted input: keep only known keys whose type matches
+    // the default (numbers stay finite numbers), drop everything else.
+    const out = { ...defaultProfile }
+    for (const key of Object.keys(defaultProfile)) {
+      const v = parsed[key]
+      const d = defaultProfile[key]
+      if (typeof d === 'boolean') {
+        if (typeof v === 'boolean') out[key] = v
+      } else if (d === null) {
+        if (typeof v === 'number' && Number.isFinite(v)) out[key] = v
+      } else if (typeof v === 'string' && v.length <= 32) {
+        out[key] = v
+      }
+    }
+    return out
   } catch {
     return defaultProfile
   }
